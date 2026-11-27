@@ -1,0 +1,13 @@
+{
+  "name": "observability-demo-api",
+  "version": "1.0.0",
+  "description": "Instrumented Express microservice exposing Prometheus metrics and structured JSON logs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "prom-client": "^15.1.3"
+  }
+}

@@ -1,0 +1,58 @@
+groups:
+  - name: infrastructure_alerts
+    rules:
+      - alert: InstanceDown
+        expr: up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Instance {{ $labels.instance }} down"
+          description: "Target {{ $labels.job }} ({{ $labels.instance }}) has been unreachable for more than 30 seconds."
+
+      - alert: HighHostCPUUsage
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100) > 80
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High host CPU usage on {{ $labels.instance }}"
+          description: "CPU usage is above 80% (current: {{ printf \"%.1f\" $value }}%)."
+
+      - alert: HighHostMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High host memory usage on {{ $labels.instance }}"
+          description: "Memory usage is above 85% (current: {{ printf \"%.1f\" $value }}%)."
+
+      - alert: ContainerHighCPU
+        expr: sum by (name) (rate(container_cpu_usage_seconds_total{name!=""}[1m])) * 100 > 75
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High container CPU usage ({{ $labels.name }})"
+          description: "Container {{ $labels.name }} CPU usage is above 75% (current: {{ printf \"%.1f\" $value }}%)."
+
+  - name: application_alerts
+    rules:
+      - alert: HighHttpErrorRate
+        expr: (sum(rate(http_requests_total{status_code=~"5.."}[1m])) / sum(rate(http_requests_total[1m]))) * 100 > 5
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "High HTTP 5xx error rate on demo-api"
+          description: "More than 5% of HTTP requests are failing with 5xx errors (current: {{ printf \"%.1f\" $value }}%)."
+
+      - alert: HighRequestLatencyP95
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[1m]))) > 0.5
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "High p95 HTTP request latency on demo-api"
+          description: "95th percentile request latency has exceeded 500ms (current: {{ printf \"%.2f\" $value }}s)."
