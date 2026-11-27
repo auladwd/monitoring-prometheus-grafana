@@ -1,179 +1,169 @@
-```markdown
 # Project 04: Full-Stack Monitoring & Logging (Prometheus + Grafana + Loki)
 
-[![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)](https://prometheus.io/)
-[![Grafana](https://img.shields.io/badge/Grafana-F46800?style=for-the-badge&logo=grafana&logoColor=white)](https://grafana.com/)
-[![Loki](https://img.shields.io/badge/Grafana_Loki-F46800?style=for-the-badge&logo=grafana&logoColor=white)](https://grafana.com/oss/loki/)
-[![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://docs.docker.com/compose/)
-[![Node.js](https://img.shields.io/badge/Node.js_20-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+A Docker Compose demonstration of application metrics, infrastructure monitoring, alerting, and centralized logging using Prometheus, Grafana, Alertmanager, Node Exporter, cAdvisor, Loki, and Promtail.
 
-A production-style **Full-Stack Observability & Centralized Logging Stack** orchestrated with **Docker Compose**. Integrates **Prometheus**, **Grafana**, **Alertmanager**, **Node Exporter**, **cAdvisor**, and **Loki + Promtail** to monitor host infrastructure, container resource usage, application RED metrics (Rate, Errors, Duration), and structured JSON logs.
-
----
+> This README follows the supplied project description. Repository files and runtime behavior have not been independently verified. Check service names, published ports, metric labels, dashboard names, and thresholds against the actual configuration.
+>
+> Maintenance: [Promtail reached end of life on March 2, 2026](https://grafana.com/docs/loki/latest/send-data/promtail/). The architecture below describes the existing Promtail design; migration to Grafana Alloy requires changes to the Compose service and collector configuration. [Node.js 20 is also EOL](https://nodejs.org/en/about/previous-releases/); if the Dockerfile uses it, upgrade to a supported LTS version and test compatibility.
 
 ## System Architecture
 
+Arrows indicate requests, log delivery, or alert notifications as labeled.
+
 ```mermaid
 flowchart LR
-    Client([Traffic Generator / Client]) -->|HTTP| API[Demo API :5000\nNode.js + prom-client]
+    Client([Traffic Generator / Client]) -->|HTTP| API["Demo API :5000<br/>Node.js + prom-client"]
 
-    subgraph Metrics_Pipeline [Metrics & Alerting]
-        API -->|/metrics| Prom[Prometheus :9090]
-        NE[Node Exporter :9100\nHost CPU/RAM/Disk] --> Prom
-        CA[cAdvisor :8080\nContainer Stats] --> Prom
-        Prom -->|Alert Rules| AM[Alertmanager :9093]
-        AM -->|Webhook| API
+    subgraph Metrics_Pipeline ["Metrics & Alerting"]
+        Prom["Prometheus :9090"] -->|Scrape /metrics| API
+        Prom -->|Scrape| NE["Node Exporter :9100<br/>Host metrics"]
+        Prom -->|Scrape| CA["cAdvisor :8080<br/>Container metrics"]
+        Prom -->|Firing alerts| AM["Alertmanager :9093"]
+        AM -->|Webhook notification| API
     end
 
-    subgraph Logging_Pipeline [Centralized Logging]
-        API -->|stdout JSON| PT[Promtail\nDocker SD]
-        PT -->|Push| Loki[Loki :3100]
+    subgraph Logging_Pipeline ["Centralized Logging"]
+        API -->|stdout JSON via Docker| PT["Promtail (EOL)<br/>Docker discovery"]
+        PT -->|Push logs| Loki["Loki :3100"]
     end
 
-    Prom -->|PromQL| Graf[Grafana :3000\nProvisioned Dashboards]
-    Loki -->|LogQL| Graf
-
+    Graf["Grafana :3000"] -->|Query with PromQL| Prom
+    Graf -->|Query with LogQL| Loki
 ```
 
----
+## Observability Features
 
-## Key Observability Highlights
+The supplied project description includes:
 
-* **Application Instrumentation (`prom-client`):** Custom Node.js Express microservice exposing `/metrics` with `http_requests_total`, `http_request_duration_seconds` histograms, `http_active_requests` gauges, `app_errors_total`, and runtime metrics.
-* **Host & Container Telemetry:** **Node Exporter** collects host CPU, memory, and disk metrics while **cAdvisor** tracks per-container CPU, memory, and network I/O.
-* **Automated Alerting (`Alertmanager`):** Configured `alert.rules.yml` for `InstanceDown`, `HighHostCPUUsage`, `HighHostMemoryUsage`, `ContainerHighCPU`, `HighHttpErrorRate` (>5% 5xx), and `HighRequestLatencyP95` (>500ms), routing alerts through **Alertmanager** to a live webhook receiver.
-* **Zero-Click Grafana Provisioning:** Datasources (`Prometheus`, `Loki`) and the **Full-Stack Observability Dashboard** are auto-provisioned via YAML/JSON on startup.
-* **Centralized Logging (`Loki + Promtail`):** **Promtail** discovers Docker containers via `/var/run/docker.sock` and ships structured JSON logs to **Loki** for LogQL querying inside Grafana.
+- A Node.js Express API instrumented with `prom-client`, exposing `http_requests_total`, `http_request_duration_seconds`, `http_active_requests`, `app_errors_total`, and runtime metrics.
+- Host telemetry through Node Exporter and container telemetry through cAdvisor.
+- Prometheus rules named `InstanceDown`, `HighHostCPUUsage`, `HighHostMemoryUsage`, `ContainerHighCPU`, `HighHttpErrorRate`, and `HighRequestLatencyP95`. Confirm expressions, thresholds, and durations in `prometheus/alert.rules.yml`.
+- Alertmanager routing, grouping, inhibition, and webhook notifications. Prometheus evaluates alert rules; Alertmanager handles notifications.
+- Provisioned Grafana datasources and dashboards, plus JSON log collection with Loki and Promtail.
 
----
-
-## Project Structure
+## Expected Project Structure
 
 ```text
-04-monitoring-prometheus-grafana/
+monitoring-prometheus-grafana/
 ├── app/
-│   ├── Dockerfile                    # Multi-stage non-root Node.js 20 Alpine image
+│   ├── Dockerfile
 │   ├── package.json
-│   └── server.js                     # Instrumented API (/metrics, /health, /api/tasks, /api/slow, /api/error, /api/stress)
+│   └── server.js
 ├── prometheus/
-│   ├── prometheus.yml                # Scrape configs for demo-api, node-exporter, cadvisor, alertmanager
-│   └── alert.rules.yml               # Infrastructure & application alert rules
+│   ├── prometheus.yml
+│   └── alert.rules.yml
 ├── alertmanager/
-│   └── alertmanager.yml              # Routing, inhibition rules, and webhook receiver
+│   └── alertmanager.yml
 ├── grafana/
 │   ├── provisioning/
 │   │   ├── datasources/datasources.yml
 │   │   └── dashboards/dashboards.yml
-│   └── dashboards/
-│       └── full-stack-observability.json
-├── loki/
-│   └── loki-config.yml               # Loki storage & schema configuration
-├── promtail/
-│   └── promtail-config.yml           # Docker socket service discovery & log shipping
-├── scripts/
-│   └── generate-traffic.sh           # Load & fault-injection script (normal, error, slow, stress)
+│   └── dashboards/full-stack-observability.json
+├── loki/loki-config.yml
+├── promtail/promtail-config.yml
+├── scripts/generate-traffic.sh
 ├── docker-compose.yml
 ├── .env.example
 └── README.md
-
 ```
-
----
 
 ## Quick Start
 
-### 1. Clone & Configure Environment
+### Prerequisites
+
+Install Docker Engine and Docker Compose v2. The commands below use Bash. Host exporters require appropriate Linux host mounts and permissions. On Windows or macOS, verify which Linux VM or host the exporters actually monitor.
+
+### 1. Clone and Configure
 
 ```bash
-git clone [https://github.com/auladwd/devops-portfolio-projects.git](https://github.com/auladwd/devops-portfolio-projects.git)
-cd devops-portfolio-projects/04-monitoring-prometheus-grafana
+git clone https://github.com/auladwd/monitoring-prometheus-grafana.git
+cd monitoring-prometheus-grafana
 cp .env.example .env
-
 ```
 
-### 2. Launch the Observability Stack.
+Review `.env`, including Grafana credentials, and confirm the Compose file references those variables. A value in `.env` only configures a container when the Compose configuration uses it.
+
+### 2. Validate and Launch
 
 ```bash
+docker compose config --quiet
 docker compose up -d --build
-
 ```
 
-### 3. Verify Services & Metrics Endpoint
+### 3. Check Services
 
 ```bash
 docker compose ps
-curl http://localhost:5000/health
-curl http://localhost:5000/metrics | head -n 20
-
+curl -fsS http://localhost:5000/health
+curl -fsS http://localhost:5000/metrics
 ```
 
-### 4. Access Web UIs.
+Check the Prometheus Targets page to confirm that configured scrape targets are healthy.
 
-| Service | URL | Credentials |
-| --- | --- | --- |
-| **Grafana** | `http://localhost:3000` | `admin` / `admin123` (via `.env`) |
-| **Prometheus** | `http://localhost:9090` | — |
-| **Alertmanager** | `http://localhost:9093` | — |
-| **cAdvisor** | `http://localhost:8080` | — |
-| **Node Exporter** | `http://localhost:9100/metrics` | — |
-| **Demo API** | `http://localhost:5000/api/tasks` | — |
+### 4. Access Services
 
-Open Grafana → **Dashboards** → **DevOps Portfolio** → **Full-Stack Observability Dashboard**.
+These URLs assume the following ports are published to the host. Confirm actual mappings with `docker compose ps`.
 
----
+| Service | URL |
+| --- | --- |
+| Grafana | http://localhost:3000 |
+| Prometheus | http://localhost:9090 |
+| Alertmanager | http://localhost:9093 |
+| cAdvisor | http://localhost:8080 |
+| Node Exporter metrics | http://localhost:9100/metrics |
+| Demo API | http://localhost:5000/api/tasks |
 
-## Testing Dashboards & Alert Rules.
+Use the Grafana credentials configured by Compose. In Grafana, open **Dashboards** and find the provisioned dashboard. The supplied description names the folder **DevOps Portfolio** and the dashboard **Full-Stack Observability Dashboard**; confirm these against the provisioning files.
 
-Use the traffic generator script to simulate baseline load, 5xx errors, high latency, and CPU spikes:
+## Testing Dashboards and Alerts
+
+If the script supports the modes described in the project:
 
 ```bash
-chmod +x scripts/generate-traffic.sh
-
-./scripts/generate-traffic.sh normal   # Baseline HTTP traffic
-./scripts/generate-traffic.sh error    # Triggers HighHttpErrorRate (>5% 5xx) alert
-./scripts/generate-traffic.sh slow     # Triggers HighRequestLatencyP95 (>500ms) alert
-./scripts/generate-traffic.sh stress   # Triggers container CPU spike
-
+bash scripts/generate-traffic.sh normal
+bash scripts/generate-traffic.sh error
+bash scripts/generate-traffic.sh slow
+bash scripts/generate-traffic.sh stress
 ```
 
-Observe alerts transitioning from `Pending` → `Firing` in **Prometheus (`http://localhost:9090/alerts`)** and **Alertmanager (`http://localhost:9093`)**. Fired alert webhooks are logged in JSON by `demo-api` and searchable in Grafana's **Loki** logs panel.
+These modes generate baseline traffic, errors, slow requests, and CPU load respectively. Generating traffic does not guarantee an alert: the condition must exceed the configured threshold for the rule's required duration, with enough samples for its query window.
 
----
+Inspect alert state at `http://localhost:9090/alerts`. Rules with a nonzero `for` duration remain **Pending** until the condition holds for that duration, then become **Firing**. Rules without that delay can fire at the first matching evaluation. Alertmanager receives firing alerts; it does not show Prometheus's pending state. Notification timing also depends on Alertmanager grouping, inhibition, and silences. See [Prometheus alerting rules](https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/) and the [alerting overview](https://prometheus.io/docs/alerting/latest/overview/).
 
-## Key PromQL & LogQL Queries
+If the webhook receiver logs notifications as JSON and the collector ships those logs, inspect them through Grafana Explore using the Loki datasource.
+
+## Example Queries
+
+These queries assume the metric and label names shown exist in your deployment.
 
 ```promql
 # Request rate by route
 sum by (route) (rate(http_requests_total[1m]))
 
-# 95th percentile HTTP latency
+# Overall P95 HTTP latency in seconds, across matching routes and instances
 histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[1m])))
 
-# Host CPU utilization (%)
+# Host CPU utilization (%) by instance
 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100)
-
 ```
 
 ```logql
-# Filter demo-api error logs in Loki
 {container="demo-api"} | json | level="error"
-
 ```
 
----
+The LogQL example assumes a `container` label whose value is `demo-api`, and JSON log lines with a `level` field. Check available labels in Grafana Explore and adjust the selector to match collector relabeling.
 
 ## Cleanup
 
 ```bash
-docker compose down        # Add -v to remove Prometheus, Grafana, and Loki volumes
-
+docker compose down
 ```
 
----
+This retains named volumes. To also delete Compose-managed named volumes and attached anonymous volumes, run `docker compose down -v`. That removes persisted data in those volumes; external volumes and bind-mounted host directories are not removed.
 
 ## CV / Resume Summary
 
-* *Implemented full-stack observability using Prometheus, Grafana, Alertmanager, Node Exporter, and cAdvisor to monitor container health, host metrics, and application RED metrics.*
-* *Configured automated alert rules for high CPU, latency (P95), and 5xx error rates alongside centralized JSON log aggregation using Loki and Promtail.*
+Use these statements after implementing and verifying the described features:
 
-```
+- Implemented application and infrastructure monitoring using Prometheus, Grafana, Node Exporter, and cAdvisor.
+- Configured Prometheus alert rules and Alertmanager notifications for CPU usage, P95 latency, and HTTP error rates, alongside centralized JSON logging with Loki and Promtail.
