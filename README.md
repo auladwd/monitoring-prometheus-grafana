@@ -177,5 +177,3 @@ docker compose down        # Add -v to remove Prometheus, Grafana, and Loki volu
 * *Configured automated alert rules for high CPU, latency (P95), and 5xx error rates alongside centralized JSON log aggregation using Loki and Promtail.*
 
 ```
-
-```
