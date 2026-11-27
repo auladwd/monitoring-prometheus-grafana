@@ -91,7 +91,7 @@ cp .env.example .env
 
 ```
 
-### 2. Launch the Observability Stack
+### 2. Launch the Observability Stack.
 
 ```bash
 docker compose up -d --build
@@ -107,7 +107,7 @@ curl http://localhost:5000/metrics | head -n 20
 
 ```
 
-### 4. Access Web UIs
+### 4. Access Web UIs.
 
 | Service | URL | Credentials |
 | --- | --- | --- |
@@ -122,7 +122,7 @@ Open Grafana → **Dashboards** → **DevOps Portfolio** → **Full-Stack Observ
 
 ---
 
-## Testing Dashboards & Alert Rules
+## Testing Dashboards & Alert Rules.
 
 Use the traffic generator script to simulate baseline load, 5xx errors, high latency, and CPU spikes:
 
