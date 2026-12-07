@@ -1,5 +1,3 @@
-<img width="957" height="1014" alt="Screenshot 2026-12-07 205146" src="https://github.com/user-attachments/assets/e47c6b11-4194-42a8-a830-4c42d94a32af" />
-<img width="956" height="1015" alt="Screenshot 2026-12-07 205036" src="https://github.com/user-attachments/assets/a6bbf202-d0fb-4262-bd55-86d839f5cce1" />
 # Project 04: Full-Stack Monitoring & Logging (Prometheus + Grafana + Loki)
 
 A Docker Compose demonstration of application metrics, infrastructure monitoring, alerting, and centralized logging using Prometheus, Grafana, Alertmanager, Node Exporter, cAdvisor, Loki, and Promtail.
@@ -169,3 +167,5 @@ Use these statements after implementing and verifying the described features:
 
 - Implemented application and infrastructure monitoring using Prometheus, Grafana, Node Exporter, and cAdvisor.
 - Configured Prometheus alert rules and Alertmanager notifications for CPU usage, P95 latency, and HTTP error rates, alongside centralized JSON logging with Loki and Promtail.
+<img width="957" height="1014" alt="Screenshot 2026-12-07 205146" src="https://github.com/user-attachments/assets/e47c6b11-4194-42a8-a830-4c42d94a32af" />
+<img width="956" height="1015" alt="Screenshot 2026-12-07 205036" src="https://github.com/user-attachments/assets/a6bbf202-d0fb-4262-bd55-86d839f5cce1" />
